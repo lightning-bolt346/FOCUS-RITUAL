@@ -27,12 +27,20 @@ export const SoundEngine = {
     if (this._masterGain) this._masterGain.gain.setTargetAtTime(this._volume, this._ctx.currentTime, 0.1);
   },
 
+  // Call once on any user gesture to satisfy Safari's AudioContext policy
+  unlock() {
+    if (this._ctx && this._ctx.state === 'suspended') {
+      this._ctx.resume();
+    }
+  },
+
   start() {
     if (this._currentPreset === 'none') return;
     if (this._running) return;
     if (!this._ctx) {
       this._ctx = new (window.AudioContext || window.webkitAudioContext)();
     }
+    // Safari requires resume() after a user gesture even on first create
     if (this._ctx.state === 'suspended') this._ctx.resume();
 
     this._masterGain = this._ctx.createGain();

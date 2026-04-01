@@ -77,6 +77,7 @@ function startMainApp(timerState) {
   window._timer = timer;
 
   TaskManager.init();
+  TaskManager.resurface(); // Bring back recurring tasks for today
   TaskManager.render();
   renderSessionLog();
   renderSessionPips();
@@ -106,6 +107,16 @@ function startMainApp(timerState) {
   bindSessionLogEvents();
 
   AppState.on('state:todaySessions', () => renderSessionLog());
+
+  // Focus mode: Cmd+Shift+F
+  document.addEventListener('keydown', e => {
+    if ((e.metaKey || e.ctrlKey) && e.shiftKey && (e.key === 'f' || e.key === 'F')) {
+      e.preventDefault();
+      document.body.classList.toggle('focus-mode');
+      const on = document.body.classList.contains('focus-mode');
+      announce(on ? 'Focus mode on' : 'Focus mode off');
+    }
+  });
 
   // Wire auth events
   AppState.on('auth:signout', () => AuthManager.signOut());
@@ -181,6 +192,12 @@ function bindTimerUI(timer) {
     renderSessionPips();
   });
 
+  // Timer status changes announcement
+  AppState.on('state:timer', t => {
+    if (t.status === 'paused') announce('Timer paused');
+    if (t.status === 'idle' && t.secondsRemaining === t.totalSeconds) announce('Timer reset');
+  });
+
   // Timer complete
   AppState.on('timer:complete', ({ sessionType }) => {
     const bar = document.getElementById('timer-progress-bar');
@@ -209,11 +226,15 @@ function toggleTimer(timer) {
     timer.pause();
   } else if (status === 'paused') {
     timer.resume();
+    announce('Timer resumed');
   } else {
     const bar = document.getElementById('timer-progress-bar');
     if (bar) { bar.style.width = '0%'; bar.style.background = ''; }
     document.getElementById('break-cta')?.classList.remove('visible');
     timer.start(timer.getDuration(timer.sessionType));
+    const t = AppState.get('timer');
+    const labels = { work: 'Work session started', short_break: 'Short break started', long_break: 'Long break started' };
+    announce(labels[t.sessionType] || 'Timer started');
   }
 }
 
@@ -536,6 +557,15 @@ function fmtDuration(seconds) {
 function esc(str) {
   return String(str || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }
+
+function announce(msg) {
+  const el = document.getElementById('timer-announcer');
+  if (!el) return;
+  el.textContent = '';
+  setTimeout(() => { el.textContent = msg; }, 50);
+}
+
+window.announce = announce;
 
 function showToast(msg, duration = 3500) {
   const container = document.getElementById('toast-container');

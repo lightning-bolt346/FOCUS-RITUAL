@@ -6,6 +6,13 @@
   <meta name="description" content="focus.ritual — Personal Pomodoro & Deep Work OS. Work in silence. Compound over time.">
   <meta name="theme-color" content="#f5f3ef" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#141210" media="(prefers-color-scheme: dark)">
+  <!-- PWA -->
+  <link rel="manifest" href="manifest.json">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="focus.ritual">
+  <link rel="apple-touch-icon" href="assets/icon-192.svg">
   <title>focus.ritual</title>
 
   <!-- Fonts -->
@@ -121,6 +128,14 @@
         <div id="add-task-form" class="add-task-form">
           <input id="new-task-input" class="add-task-input" type="text" placeholder="What are you working on?" autocomplete="off" spellcheck="false">
           <div id="estimate-selector" class="estimate-selector"></div>
+          <div class="recurrence-selector">
+            <span class="estimate-label">Repeats:</span>
+            <select id="new-task-recurrence" class="styled-select" style="min-width:0;padding:.2rem .5rem;font-size:var(--text-xs);">
+              <option value="none">Once</option>
+              <option value="daily">Daily</option>
+              <option value="weekdays">Weekdays</option>
+            </select>
+          </div>
           <div class="add-task-actions">
             <button id="add-task-save" class="btn-sm primary">Add</button>
             <button id="add-task-cancel" class="btn-sm cancel">Cancel</button>
@@ -486,8 +501,25 @@
     </div>
 
     <!-- Data -->
+    <div class="settings-group">
+      <div class="settings-section-title">Data</div>
+      <div class="settings-row">
+        <div>
+          <div class="settings-row-label">Sessions CSV</div>
+          <div class="settings-row-desc">All sessions as a spreadsheet</div>
+        </div>
+        <button id="export-btn" class="btn-sm cancel">Export CSV</button>
+      </div>
+      <div class="settings-row">
+        <div>
+          <div class="settings-row-label">Full export</div>
+          <div class="settings-row-desc">Sessions + tasks as JSON</div>
+        </div>
+        <button id="export-json-btn" class="btn-sm cancel">Export JSON</button>
+      </div>
+    </div>
+
     <div class="settings-actions">
-      <button id="export-btn" class="btn-ghost">Export my data</button>
       <button id="signout-btn" class="btn-ghost">Sign out</button>
     </div>
   </div>
@@ -537,6 +569,10 @@
         <kbd>?</kbd>
       </div>
       <div class="shortcut-row">
+        <span class="action">Focus mode</span>
+        <kbd>⌘ ⇧ F</kbd>
+      </div>
+      <div class="shortcut-row">
         <span class="action">Close overlay</span>
         <kbd>Esc</kbd>
       </div>
@@ -547,6 +583,9 @@
 
 <!-- Toast container -->
 <div id="toast-container"></div>
+
+<!-- Accessibility: live region for timer state announcements -->
+<div id="timer-announcer" aria-live="polite" aria-atomic="true" class="sr-only"></div>
 
 <!-- Mobile task drawer -->
 <div id="mobile-task-drawer">
@@ -600,5 +639,14 @@
   });
 </script>
 <script type="module" src="js/app.js"></script>
+<script>
+  // Register service worker for PWA / offline support
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('/service-worker.js')
+        .catch(() => {}); // Fail silently — SW is enhancement only
+    });
+  }
+</script>
 </body>
 </html>

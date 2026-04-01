@@ -72,6 +72,10 @@ export const TaskManager = {
     if (isActive && isWorkRunning) classes.push('active-work');
     if (isDone) classes.push('done');
 
+    const recurrenceIcon = task.recurrence && task.recurrence !== 'none'
+      ? `<span class="task-recurrence" title="${task.recurrence === 'daily' ? 'Repeats daily' : 'Repeats weekdays'}">↺</span>`
+      : '';
+
     return `<div class="${classes.join(' ')}" data-task-id="${task.id}" draggable="true">
       <div class="task-checkbox${isDone ? ' checked' : ''}" data-action="toggle" data-task-id="${task.id}" title="Complete task"></div>
       <div class="task-body">
@@ -80,6 +84,7 @@ export const TaskManager = {
           ${task.project ? `<span class="task-project">${this._esc(task.project)}</span>` : ''}
           <span class="task-pips">${pips}</span>
           ${task.priority ? '<span class="task-priority-badge" title="High priority"></span>' : ''}
+          ${recurrenceIcon}
         </div>
       </div>
       <span class="task-drag" title="Drag to reorder">⠿</span>
@@ -151,6 +156,32 @@ export const TaskManager = {
     AppState.set('tasks', tasks);
   },
 
+  // Called on app load — resurface recurring tasks for today
+  resurface() {
+    const today = new Date().toISOString().slice(0, 10);
+    const todayDay = new Date().getDay(); // 0=Sun, 6=Sat
+    const isWeekday = todayDay >= 1 && todayDay <= 5;
+    const tasks = AppState.get('tasks');
+    let changed = false;
+
+    const updated = tasks.map(t => {
+      if (t.status !== 'done') return t;
+      if (t.recurrence === 'none' || !t.recurrence) return t;
+      if (t.recurrence === 'weekdays' && !isWeekday) return t;
+      // Resurface if completed_at was before today
+      const completedDay = t.completed_at?.slice(0, 10);
+      if (completedDay && completedDay < today) {
+        changed = true;
+        const resurfaced = { ...t, status: 'pending', completed_at: null, completed_pomodoros: 0, updated_at: new Date().toISOString() };
+        SyncManager.persistTask(resurfaced);
+        return resurfaced;
+      }
+      return t;
+    });
+
+    if (changed) AppState.set('tasks', updated);
+  },
+
   _bindAddTask() {
     const btn = document.getElementById('add-task-btn');
     const form = document.getElementById('add-task-form');
@@ -158,6 +189,8 @@ export const TaskManager = {
     const estimateWrap = document.getElementById('estimate-selector');
 
     let selectedEstimate = 1;
+
+    let selectedRecurrence = 'none';
 
     if (btn) btn.addEventListener('click', () => {
       btn.style.display = 'none';
@@ -180,27 +213,31 @@ export const TaskManager = {
       });
     }
 
+    // Recurrence selector
+    const recurrenceSelect = document.getElementById('new-task-recurrence');
+    recurrenceSelect?.addEventListener('change', () => { selectedRecurrence = recurrenceSelect.value; });
+
     if (input) {
       input.addEventListener('keydown', e => {
-        if (e.key === 'Enter') { e.preventDefault(); this._submitAdd(input, form, btn, () => { selectedEstimate = 1; }, selectedEstimate); }
-        if (e.key === 'Escape') { this._cancelAdd(input, form, btn); selectedEstimate = 1; }
+        if (e.key === 'Enter') { e.preventDefault(); this._submitAdd(input, form, btn, () => { selectedEstimate = 1; selectedRecurrence = 'none'; if (recurrenceSelect) recurrenceSelect.value = 'none'; }, selectedEstimate, selectedRecurrence); }
+        if (e.key === 'Escape') { this._cancelAdd(input, form, btn); selectedEstimate = 1; selectedRecurrence = 'none'; }
       });
     }
 
     document.getElementById('add-task-save')?.addEventListener('click', () =>
-      this._submitAdd(input, form, btn, () => { selectedEstimate = 1; }, selectedEstimate));
+      this._submitAdd(input, form, btn, () => { selectedEstimate = 1; selectedRecurrence = 'none'; if (recurrenceSelect) recurrenceSelect.value = 'none'; }, selectedEstimate, selectedRecurrence));
 
     document.getElementById('add-task-cancel')?.addEventListener('click', () => {
-      this._cancelAdd(input, form, btn); selectedEstimate = 1;
+      this._cancelAdd(input, form, btn); selectedEstimate = 1; selectedRecurrence = 'none';
     });
   },
 
-  _submitAdd(input, form, btn, resetEstimate, estimate) {
+  _submitAdd(input, form, btn, reset, estimate, recurrence) {
     const title = input?.value.trim();
     if (!title) return;
-    this.add({ title, estimated_pomodoros: estimate });
+    this.add({ title, estimated_pomodoros: estimate, recurrence: recurrence || 'none' });
     input.value = '';
-    resetEstimate?.();
+    reset?.();
     this._cancelAdd(input, form, btn);
   },
 
@@ -223,6 +260,7 @@ export const TaskManager = {
       completed_pomodoros: 0,
       status: 'pending',
       priority: data.priority || 0,
+      recurrence: data.recurrence || 'none',
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     };

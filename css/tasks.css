@@ -116,6 +116,13 @@
   flex-shrink: 0;
 }
 
+.task-recurrence {
+  font-size: 0.6rem;
+  color: var(--color-text-faint);
+  flex-shrink: 0;
+  line-height: 1;
+}
+
 /* Drag handle */
 .task-drag {
   opacity: 0;

@@ -77,8 +77,9 @@ export const SettingsManager = {
       });
     });
 
-    // Sound select
+    // Sound select — also unlocks AudioContext on Safari (requires user gesture)
     document.getElementById('sound-select')?.addEventListener('change', e => {
+      SoundEngine.unlock();
       this._update('ambient_sound', e.target.value);
       SoundEngine.setPreset(e.target.value);
     });
@@ -89,8 +90,10 @@ export const SettingsManager = {
       this._update('volume', parseInt(e.target.value));
     });
 
-    // Export
-    document.getElementById('export-btn')?.addEventListener('click', () => this._exportData());
+    // Export CSV
+    document.getElementById('export-btn')?.addEventListener('click', () => this._exportData('csv'));
+    // Export JSON
+    document.getElementById('export-json-btn')?.addEventListener('click', () => this._exportData('json'));
 
     // Sign out
     document.getElementById('signout-btn')?.addEventListener('click', () => {
@@ -153,29 +156,53 @@ export const SettingsManager = {
     if (soundSel) soundSel.value = s.ambient_sound || 'none';
   },
 
-  async _exportData() {
-    const btn = document.getElementById('export-btn');
+  async _exportData(format = 'csv') {
+    const csvBtn = document.getElementById('export-btn');
+    const jsonBtn = document.getElementById('export-json-btn');
+    const btn = format === 'json' ? jsonBtn : csvBtn;
+    const origText = btn?.textContent;
     if (btn) btn.textContent = 'Exporting…';
     try {
       const supabase = _supabaseRef;
-      if (!supabase) { if (btn) btn.textContent = 'Export my data'; return; }
+      if (!supabase) { if (btn) btn.textContent = origText; return; }
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
-      const { data: sessions } = await supabase.from('sessions').select('*').eq('user_id', user.id).order('started_at');
-      if (!sessions?.length) { if (btn) btn.textContent = 'No data yet'; return; }
-      const headers = Object.keys(sessions[0]);
-      const csv = [headers.join(','), ...sessions.map(row =>
-        headers.map(h => JSON.stringify(row[h] ?? '')).join(',')
-      )].join('\n');
-      const blob = new Blob([csv], { type: 'text/csv' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url; a.download = `focus-ritual-sessions-${new Date().toISOString().slice(0,10)}.csv`;
-      a.click(); URL.revokeObjectURL(url);
-      if (btn) btn.textContent = 'Export my data';
-    } catch (e) {
-      if (btn) btn.textContent = 'Export failed';
-      setTimeout(() => { if (btn) btn.textContent = 'Export my data'; }, 2000);
+      if (!user) { if (btn) btn.textContent = origText; return; }
+
+      const [sessionsRes, tasksRes] = await Promise.all([
+        supabase.from('sessions').select('*').eq('user_id', user.id).order('started_at'),
+        supabase.from('tasks').select('*').eq('user_id', user.id).order('created_at'),
+      ]);
+
+      const dateStr = new Date().toISOString().slice(0, 10);
+
+      if (format === 'json') {
+        const payload = {
+          exported_at: new Date().toISOString(),
+          sessions: sessionsRes.data || [],
+          tasks: tasksRes.data || [],
+        };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = `focus-ritual-export-${dateStr}.json`;
+        a.click(); URL.revokeObjectURL(url);
+      } else {
+        const sessions = sessionsRes.data || [];
+        if (!sessions.length) { if (btn) { btn.textContent = 'No data yet'; setTimeout(() => { btn.textContent = origText; }, 2000); } return; }
+        const headers = Object.keys(sessions[0]);
+        const csv = [headers.join(','), ...sessions.map(row =>
+          headers.map(h => JSON.stringify(row[h] ?? '')).join(',')
+        )].join('\n');
+        const blob = new Blob([csv], { type: 'text/csv' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = `focus-ritual-sessions-${dateStr}.csv`;
+        a.click(); URL.revokeObjectURL(url);
+      }
+
+      if (btn) btn.textContent = origText;
+    } catch {
+      if (btn) { btn.textContent = 'Export failed'; setTimeout(() => { btn.textContent = origText; }, 2000); }
     }
   },
 };

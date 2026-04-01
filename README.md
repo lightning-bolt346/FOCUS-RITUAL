@@ -6,67 +6,125 @@ A personal Pomodoro & deep work operating system. Calm, structured, and honest �
 
 ---
 
-## Stack
+## How to deploy and make it work — step by step
 
-- **Frontend:** Pure HTML5 + CSS3 + Vanilla JS (ES2022 modules) — zero build step
-- **Auth:** Supabase Auth (magic link + Google OAuth)
-- **Database:** Supabase PostgreSQL with Row Level Security
-- **Hosting:** GitHub Pages (auto-deploy via GitHub Actions on `main` push)
+### 1. Supabase is already configured
 
----
+The Supabase project (`focus-ritual`) was provisioned via MCP. The database schema, RLS policies, and anon key in `config.js` are already in place. **No Supabase setup needed.**
 
-## Setup
+The anon key in `config.js` is intentionally committed. It is public-safe — Supabase's Row Level Security ensures each authenticated user can only read and write their own rows. See the [Supabase RLS docs](https://supabase.com/docs/guides/auth/row-level-security).
 
-### 1. Clone & configure
+### 2. Enable Google OAuth (optional but recommended)
 
-```bash
-git clone <your-repo>
-cd focus-ritual
-```
+To make the "Continue with Google" button work:
 
-`config.js` is committed with the Supabase anon key. This is intentionally public — Supabase's anon key is safe to expose in client-side code. All data is protected by Row Level Security (RLS) policies, so each authenticated user can only read and write their own rows. See [Supabase RLS docs](https://supabase.com/docs/guides/auth/row-level-security) for details.
+1. Go to [supabase.com/dashboard](https://supabase.com/dashboard) → select the **focus-ritual** project
+2. Navigate to **Authentication → Providers → Google**
+3. Enable Google, then follow the instructions to create OAuth credentials in [Google Cloud Console](https://console.cloud.google.com/):
+   - Create a project → APIs & Services → Credentials → OAuth 2.0 Client ID
+   - Application type: **Web application**
+   - Authorized redirect URIs: `https://cshvzccdklnwsutraudo.supabase.co/auth/v1/callback`
+4. Paste the Client ID and Client Secret back into the Supabase Google provider settings
+5. Add your GitHub Pages URL to **Authentication → URL Configuration → Redirect URLs** (e.g. `https://your-username.github.io/FOCUS-RITUAL/focus-ritual.html`)
 
-### 2. Run locally
+Magic link (email) works out of the box with no extra configuration.
 
-Since this is a plain HTML app with ES modules, you need a local HTTP server (ES modules don't work over `file://`):
+### 3. Deploy to GitHub Pages
+
+#### Option A — GitHub Actions (auto-deploy, recommended)
+
+The workflow in `.github/workflows/deploy.yml` is already configured. Just:
+
+1. Go to your repository on GitHub → **Settings → Pages**
+2. Under **Source**, select **GitHub Actions**
+3. Push to `main` — the action will build and deploy automatically
+4. Your app will be live at: `https://your-username.github.io/FOCUS-RITUAL/focus-ritual.html`
+
+#### Option B — Manual (branch-based)
+
+1. Go to **Settings → Pages → Source → Deploy from a branch**
+2. Select `main` branch, `/ (root)` folder
+3. GitHub Pages will serve `index.html` (which redirects to `focus-ritual.html`)
+
+### 4. Update the site URL in Supabase Auth
+
+After deploying, go to Supabase dashboard → **Authentication → URL Configuration**:
+- **Site URL**: `https://your-username.github.io/FOCUS-RITUAL/focus-ritual.html`
+- **Redirect URLs**: Add the same URL
+
+This ensures magic link emails redirect to your deployed app, not localhost.
+
+### 5. Run locally
+
+Since this uses ES modules, you need an HTTP server (not `file://`):
 
 ```bash
 # Python 3
 python3 -m http.server 8080
-# or Node
+# Node
 npx serve .
+# VS Code: use Live Server extension
 ```
 
-Then open [http://localhost:8080/focus-ritual.html](http://localhost:8080/focus-ritual.html).
+Open [http://localhost:8080/focus-ritual.html](http://localhost:8080/focus-ritual.html).
 
-### 3. Deploy to GitHub Pages
+For magic links to work locally, temporarily add `http://localhost:8080/**` to Supabase redirect URLs.
 
-Push to `main`. The GitHub Actions workflow in `.github/workflows/deploy.yml` will automatically deploy to GitHub Pages.
+---
 
-Make sure GitHub Pages is configured to use GitHub Actions as the source (Settings → Pages → Source → GitHub Actions).
+## Architecture
+
+- **Frontend:** Pure HTML5 + CSS3 + Vanilla JS (ES2022 modules) — zero build step, zero npm
+- **Auth:** Supabase Auth (magic link + Google OAuth)
+- **Database:** Supabase PostgreSQL with Row Level Security
+- **Offline:** Write-ahead `localStorage` queue, flush to Supabase on reconnect
+- **PWA:** `manifest.json` + `service-worker.js` — installable on iOS/Android, works offline
+- **Hosting:** GitHub Pages (auto-deploy via GitHub Actions on `main` push)
+
+---
+
+## Database schema (Supabase project: focus-ritual)
+
+| Table | Purpose |
+|---|---|
+| `user_settings` | Per-user preferences (timer durations, theme, sounds) |
+| `tasks` | Task list with recurrence, priority, pomodoro tracking |
+| `sessions` | Every work/break session — completed or interrupted |
+| `timer_state` | Heartbeated every 10s for cross-device resume |
+| `daily_stats` | Pre-aggregated daily stats for fast stats view |
+
+All tables have RLS — users see only their own rows.
 
 ---
 
 ## Features
 
-- **Drift-resistant Pomodoro timer** — uses absolute `endTime` timestamps, not countdown counters
-- **Offline-first** — all timer operations write to `localStorage` first, then async-sync to Supabase
-- **Resume on reopen** — timer state is heartbeated every 10s; on reopen, elapsed time is reconstructed
-- **Task system** — drag-to-reorder, pomodoro dot notation, active task strips
-- **Focus log** — annotatable session history for today
-- **Statistics** — GitHub-style heatmap, 7-day chart, weekly summary table
-- **Ambient sound engine** — Web Audio API procedural generation: rain, deep focus binaural, cafe, forest
-- **Keyboard shortcuts** — full keyboard control, `?` for overlay
-- **Theme** — light / dark / system, warm graphite palette
+| Feature | Details |
+|---|---|
+| Drift-resistant timer | Absolute `endTime` timestamp, 250ms tick, survives tab throttle |
+| Offline-first | `localStorage` write-ahead queue, flushed on reconnect |
+| Timer resume | 10s heartbeat; reconstructs state accurately on reopen |
+| Task system | Drag-to-reorder, dot notation, active strips, recurring tasks |
+| Focus log | Today's sessions, inline annotation (saved to `sessions.notes`) |
+| Stats | Heatmap (52 weeks), Chart.js 7-day chart, weekly table |
+| Ambient sound | Web Audio API: rain, binaural, cafe, forest — zero audio files |
+| Focus mode | `⌘⇧F` — hides sidebar, dims log, enlarges timer |
+| PWA | Installable, offline fallback, home screen icon |
+| Accessibility | `aria-live` timer announcements, `focus-visible` outlines |
+| Data export | CSV (sessions) + JSON (sessions + tasks) |
 
 ---
 
-## Design
+## Keyboard shortcuts
 
-The aesthetic draws from Japanese wabi-sabi, Dieter Rams' industrial minimalism, and editorial design. One non-neutral hue visible at any time — ember during work, moss green during breaks. The Zodiak display font at `clamp(4.5rem, 2rem + 8vw, 8rem)` is the centrepiece. No SVG rings, no confetti, no gamification.
-
----
-
-## Supabase Schema
-
-See the migration in the Supabase dashboard. Tables: `user_settings`, `sessions`, `tasks`, `timer_state`, `daily_stats`. All protected by RLS.
+| Key | Action |
+|---|---|
+| `Space` | Start / Pause |
+| `S` | Skip phase |
+| `R` | Reset |
+| `T` | Add task |
+| `1` `2` `3` | Work / Short break / Long break |
+| `⌘,` | Settings |
+| `⌘⇧F` | Focus mode |
+| `?` | Show shortcuts |
+| `Esc` | Close overlay |
