@@ -1,0 +1,263 @@
+/* ============================================================
+   TASKS — Task list, task card, priority badge
+   ============================================================ */
+
+/* ---- Task Card ---- */
+.task-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.5rem 0.375rem 0.5rem 0.5rem;
+  border-radius: var(--radius-md);
+  border-left: 2px solid transparent;
+  cursor: pointer;
+  transition:
+    background var(--transition-interactive),
+    border-left-color 300ms ease;
+  position: relative;
+}
+
+.task-card:hover { background: var(--color-surface-offset); }
+.task-card.selected { background: var(--color-primary-highlight); }
+.task-card.active-work { border-left-color: var(--color-work); }
+
+/* Custom checkbox */
+.task-checkbox {
+  width: 1.125rem;
+  height: 1.125rem;
+  border-radius: var(--radius-full);
+  border: 1.5px solid var(--color-border);
+  flex-shrink: 0;
+  margin-top: 0.05rem;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: border-color var(--transition-interactive), background var(--transition-interactive);
+  position: relative;
+}
+
+.task-checkbox:hover { border-color: var(--color-primary); }
+.task-checkbox.checked {
+  border-color: var(--color-complete);
+  background: var(--color-complete);
+}
+
+.task-checkbox.checked::after {
+  content: '';
+  display: block;
+  width: 0.35rem;
+  height: 0.6rem;
+  border-right: 1.5px solid white;
+  border-bottom: 1.5px solid white;
+  transform: rotate(45deg) translate(-1px, -1px);
+}
+
+/* Task body */
+.task-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.task-title {
+  font-size: var(--text-sm);
+  color: var(--color-text);
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  transition: color var(--transition-interactive);
+}
+
+.task-card.done .task-title {
+  color: var(--color-text-faint);
+  text-decoration: line-through;
+  text-decoration-color: var(--color-text-faint);
+  text-decoration-thickness: 1px;
+}
+
+.task-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+}
+
+.task-project {
+  font-size: var(--text-xs);
+  color: var(--color-text-faint);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 80px;
+}
+
+.task-pips {
+  display: flex;
+  gap: 0.15rem;
+  align-items: center;
+}
+
+.task-pip {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-full);
+  background: var(--color-border);
+  transition: background var(--transition-interactive);
+}
+.task-pip.filled { background: var(--color-primary); }
+
+.task-priority-badge {
+  width: 4px;
+  height: 4px;
+  border-radius: var(--radius-full);
+  background: var(--color-primary);
+  flex-shrink: 0;
+}
+
+/* Drag handle */
+.task-drag {
+  opacity: 0;
+  color: var(--color-text-faint);
+  cursor: grab;
+  padding: 0.125rem;
+  font-size: 0.875rem;
+  line-height: 1;
+  transition: opacity var(--transition-interactive);
+  flex-shrink: 0;
+  align-self: center;
+}
+.task-card:hover .task-drag { opacity: 1; }
+.task-card.dragging { opacity: 0.5; }
+.task-drop-indicator {
+  height: 2px;
+  background: var(--color-primary);
+  border-radius: var(--radius-full);
+  margin: 2px 0;
+}
+
+/* Completed section divider */
+.completed-divider {
+  font-size: var(--text-xs);
+  color: var(--color-text-faint);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 0.5rem 0.375rem 0.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.clear-completed-btn {
+  font-size: var(--text-xs);
+  color: var(--color-text-faint);
+  transition: color var(--transition-interactive);
+}
+.clear-completed-btn:hover { color: var(--color-error); }
+
+/* ---- Add task form ---- */
+.add-task-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.375rem 0.375rem;
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm);
+  color: var(--color-text-faint);
+  width: 100%;
+  transition: color var(--transition-interactive), background var(--transition-interactive);
+}
+.add-task-btn:hover {
+  color: var(--color-text-muted);
+  background: var(--color-surface-offset);
+}
+
+.add-task-form {
+  display: none;
+  flex-direction: column;
+  gap: 0.5rem;
+  animation: formSlideDown 200ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.add-task-form.visible { display: flex; }
+
+@keyframes formSlideDown {
+  from { opacity: 0; transform: translateY(-6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.add-task-input {
+  width: 100%;
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 0.5rem 0.625rem;
+  font-size: var(--text-sm);
+  color: var(--color-text);
+  outline: none;
+  transition: border-color var(--transition-interactive);
+}
+.add-task-input:focus { border-color: var(--color-primary); }
+.add-task-input::placeholder { color: var(--color-text-faint); }
+
+/* Pomodoro estimate selector */
+.estimate-selector {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.estimate-label {
+  font-size: var(--text-xs);
+  color: var(--color-text-faint);
+  margin-right: 0.25rem;
+}
+
+.estimate-btn {
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: var(--radius-full);
+  border: 1.5px solid var(--color-border);
+  background: transparent;
+  cursor: pointer;
+  transition: background var(--transition-interactive), border-color var(--transition-interactive);
+  font-size: 0;
+}
+.estimate-btn.selected {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+}
+.estimate-btn:hover:not(.selected) { border-color: var(--color-primary); }
+
+.add-task-actions {
+  display: flex;
+  gap: 0.375rem;
+}
+
+.btn-sm {
+  padding: 0.375rem 0.75rem;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  transition: background var(--transition-interactive), color var(--transition-interactive);
+}
+.btn-sm.primary {
+  background: var(--color-primary);
+  color: var(--color-text-inverse);
+}
+.btn-sm.primary:hover { background: var(--color-primary-hover); }
+.btn-sm.cancel {
+  background: var(--color-surface-offset);
+  color: var(--color-text-muted);
+}
+.btn-sm.cancel:hover {
+  background: var(--color-surface-dynamic);
+  color: var(--color-text);
+}
+
+/* During breaks: dim task list */
+[data-session="short_break"] #task-list .task-title,
+[data-session="long_break"]  #task-list .task-title {
+  color: var(--color-text-faint);
+  opacity: 0.6;
+}
